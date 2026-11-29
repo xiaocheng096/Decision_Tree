@@ -65,7 +65,11 @@ body{padding-left:var(--dock-w)}
 .dock-track{position:relative;height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:var(--dock-gap);z-index:2}
 .dock-item{position:relative;display:flex;align-items:center;gap:11px;height:var(--dock-item-h);
   padding:0 14px;border-radius:var(--dock-radius);color:var(--muted);font-size:12.5px;
-  white-space:nowrap;transition:color .2s;outline:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  white-space:nowrap;transition:color .2s;outline:none;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  user-select:none;-webkit-user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none}
+.dock.is-armed{cursor:grabbing}
+.dock.is-armed .dock-lens{filter:brightness(1.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px -8px rgba(60,140,230,.7)}
+.dock.is-armed .dock-item{cursor:grabbing}
 .dock-item .ico{width:22px;height:22px;flex:none;display:grid;place-items:center}
 .dock-item .ico svg{width:20px;height:20px;display:block}
 .dock-item .txt{transition:opacity .2s}
@@ -236,7 +240,6 @@ tr:hover td{background:rgba(39,77,120,.16)}
 .dict b{display:block;font-size:11.5px;margin-bottom:5px;color:#cfe3f8}
 .dict span{display:block;font-size:9.7px;color:var(--dim);line-height:1.55}
 .dict .yes{color:#63d9b1}.dict .no{color:#e8909f}
-section[id]{scroll-margin-top:96px}
 .method{margin:54px auto 20px;border:1px solid var(--line);border-radius:24px;padding:30px 34px;background:linear-gradient(120deg,rgba(16,34,58,.75),rgba(8,16,29,.82));display:grid;grid-template-columns:1.1fr .9fr;gap:38px;position:relative;overflow:hidden}
 .method::after{content:"";position:absolute;width:320px;height:320px;border-radius:50%;right:-100px;bottom:-170px;background:rgba(109,182,255,.08);filter:blur(30px)}
 .method h2{font-size:24px;margin:6px 0 10px}
@@ -1059,6 +1062,7 @@ function initDock(){
 
   // 克隆图标到 glow（去 ARIA / 焦点，避免辅助技术重复读取）
   items.forEach(function(it){
+    it.setAttribute('draggable','false');
     var clone = it.cloneNode(true);
     clone.removeAttribute('role');
     clone.removeAttribute('aria-selected');
@@ -1125,7 +1129,7 @@ function initDock(){
     if(!stretchRAF) stretchRAF = requestAnimationFrame(stretchTick);
   }
   function releaseShape(){
-    dock.classList.remove('is-drag');
+    dock.classList.remove('is-drag','is-armed');
     dock.classList.add('is-releasing');
     setTimeout(function(){ dock.classList.remove('is-releasing'); }, 430);
   }
@@ -1144,7 +1148,7 @@ function initDock(){
   }
   function beginDrag(clientY){
     lensDragging = true;
-    dock.classList.add('is-drag');
+    dock.classList.add('is-drag','is-armed');
     dock.style.setProperty('--dock-s','1.045');
     try{ dock.setPointerCapture(activePointerId); }catch(err){}
     lastMoveY = clientY; lastMoveT = performance.now();
@@ -1177,9 +1181,11 @@ function initDock(){
   }
 
   // 长按后透镜才可拖动；短按/点击仍直接跳转
+  dock.addEventListener('dragstart', function(e){ e.preventDefault(); });
+  dock.addEventListener('contextmenu', function(e){ e.preventDefault(); });
   dock.addEventListener('pointermove', function(e){
     if(!lensDragging){
-      if(pressed && Math.abs(e.clientY - startY) > 8) clearLongPress();
+      if(pressed && Math.abs(e.clientY - startY) > 14) clearLongPress();
       return;
     }
     if(e.cancelable) e.preventDefault();
@@ -1245,14 +1251,11 @@ function initDock(){
     }
     var bar = document.querySelector('.topbar');
     var line = (bar ? bar.getBoundingClientRect().bottom : 0) + 28;
-    var best = items[0], bestD = Infinity;
+    var best = items[0];
     items.forEach(function(it){
       var sec = document.getElementById(it.getAttribute('href').slice(1));
       if(!sec) return;
-      var r = sec.getBoundingClientRect();
-      var d = Math.abs(r.top - line);
-      if(r.top <= line && r.bottom > line){ d = -1; }
-      if(d < bestD){ bestD = d; best = it; }
+      if(sec.getBoundingClientRect().top <= line + 2) best = it;
     });
     if(best.getAttribute('aria-selected')!=='true') select(best);
   }
