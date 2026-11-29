@@ -225,11 +225,11 @@ section{position:relative}
 .tree-overlay .te.is-on{opacity:1}
 .tree-overlay .te-glow{fill:none;stroke:#ffd166;stroke-width:2.4;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:100;stroke-dashoffset:100}
 .tree-overlay .te.is-drawn .te-glow{animation:treeEdgeDraw .42s ease-out forwards}
-.tree-overlay .te-flow{fill:none;stroke:rgba(255,230,166,.9);stroke-width:3.2;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:8 14;opacity:0}
-.tree-overlay .te.is-drawn .te-flow{opacity:.9;animation:treeEdgeFlow 1.3s linear infinite}
+.tree-overlay .te-flow{fill:none;stroke:rgba(255,209,102,.26);stroke-width:7;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:0}
+.tree-overlay .te.is-drawn .te-flow{animation:treeEdgePulse 2.1s ease-in-out infinite}
 @keyframes treeHaloPulse{0%{opacity:.68;transform:scale(.94)}72%{opacity:0;transform:scale(1.9)}100%{opacity:0;transform:scale(1.9)}}
 @keyframes treeEdgeDraw{to{stroke-dashoffset:0}}
-@keyframes treeEdgeFlow{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
+@keyframes treeEdgePulse{0%,100%{opacity:.16}50%{opacity:.5}}
 @media(prefers-reduced-motion:reduce){
   .tree-overlay .tn,.tree-overlay .tn-halo,.tree-overlay .te,.tree-overlay .te-glow,.tree-overlay .te-flow{transition:none!important;animation:none!important}
   .tree-overlay .te-glow{stroke-dashoffset:0}
@@ -962,17 +962,59 @@ function buildTreeOverlay(){
     });
 
     var edgeIndex = 0;
+    // SVG 中连线顺序与树遍历顺序不一致，改按端点几何位置匹配，避免高亮到错误分支
+    var geo = {};
+    dfs.forEach(function(node, i){
+      var b = boxes[i];
+      if(!b) return;
+      geo[String(node.id)] = {cx:b.x + b.w/2, top:b.y, bottom:b.y + b.h};
+    });
+    var pathInfo = paths.map(function(d){
+      var nums = d.match(/-?\d+(?:\.\d+)?/g) || [];
+      if(nums.length < 4) return null;
+      return {d:d, sx:+nums[0], sy:+nums[1], ex:+nums[nums.length-2], ey:+nums[nums.length-1], used:false};
+    }).filter(Boolean);
+    var pairs = [];
+    dfs.forEach(function(node){
+      var pg = geo[String(node.id)];
+      (node.children || []).forEach(function(child){
+        var cg = geo[String(child.id)];
+        if(!pg || !cg) return;
+        pathInfo.forEach(function(pi, k){
+          var cost = Math.hypot(pi.sx - pg.cx, pi.sy - pg.bottom) + Math.hypot(pi.ex - cg.cx, pi.ey - cg.top);
+          pairs.push({from:node.id, to:child.id, k:k, cost:cost});
+        });
+      });
+    });
+    pairs.sort(function(a,b){ return a.cost - b.cost; });
+    var edgePath = {};
+    pairs.forEach(function(p){
+      var key = p.from + '>' + p.to;
+      if(edgePath[key] !== undefined) return;
+      if(pathInfo[p.k].used || p.cost > 90) return;
+      pathInfo[p.k].used = true;
+      edgePath[key] = pathInfo[p.k].d;
+    });
+
     dfs.forEach(function(node){
       (node.children || []).forEach(function(child){
-        var d = paths[edgeIndex++];
-        if(!d) return;
+        var key = String(node.id) + '>' + String(child.id);
+        var d = edgePath[key];
+        if(!d){
+          var pg = geo[String(node.id)], cg = geo[String(child.id)];
+          if(!pg || !cg) return;
+          var my = (pg.bottom + cg.top)/2;
+          d = 'M' + pg.cx.toFixed(1) + ' ' + pg.bottom.toFixed(1) +
+              ' C' + pg.cx.toFixed(1) + ' ' + my.toFixed(1) + ' ' +
+              cg.cx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + cg.cx.toFixed(1) + ' ' + cg.top.toFixed(1);
+        }
         var g = svgMake('g', {
           'class':'te',
           'data-from':node.id,
           'data-to':child.id
         });
-        g.appendChild(svgMake('path', {'class':'te-glow', d:d, pathLength:'100'}));
         g.appendChild(svgMake('path', {'class':'te-flow', d:d, pathLength:'100'}));
+        g.appendChild(svgMake('path', {'class':'te-glow', d:d, pathLength:'100'}));
         gEdges.appendChild(g);
         edges[String(node.id) + '>' + String(child.id)] = {el:g};
       });
