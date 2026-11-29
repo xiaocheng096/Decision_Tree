@@ -55,7 +55,7 @@ body{padding-left:var(--dock-w)}
   --dock-px:10px;--dock-gap:12px;--dock-item-h:52px;--dock-radius:18px;
   --lens-y:0px;--lens-sx:1;--lens-sy:1;--dock-s:1;
   height:clamp(268px,34vh,340px);
-  padding:var(--dock-px);border-radius:30px;overflow:hidden;touch-action:none;
+  padding:var(--dock-px);border-radius:30px;overflow:hidden;touch-action:none;overscroll-behavior:contain;
   background:linear-gradient(155deg,rgba(28,50,78,.66),rgba(11,23,41,.62));
   border:1px solid rgba(120,170,225,.24);
   -webkit-backdrop-filter:blur(20px) saturate(185%);backdrop-filter:blur(20px) saturate(185%);
@@ -70,6 +70,7 @@ body{padding-left:var(--dock-w)}
 .dock.is-armed{cursor:grabbing}
 .dock.is-armed .dock-lens{filter:brightness(1.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px -8px rgba(60,140,230,.7)}
 .dock.is-armed .dock-item{cursor:grabbing}
+html.dock-dragging,body.dock-dragging{overflow:hidden}
 .dock-item .ico{width:22px;height:22px;flex:none;display:grid;place-items:center}
 .dock-item .ico svg{width:20px;height:20px;display:block}
 .dock-item .txt{transition:opacity .2s}
@@ -1076,7 +1077,8 @@ function initDock(){
   var edgeBase = 1;
   var pressed = false, dragSuppress = false, lensDragging = false;
   var longPressTimer = 0, activePointerId = null, startY = 0;
-  var LONG_PRESS_MS = 320;
+  var scrollLocked = false, scrollLockY = 0;
+  var LONG_PRESS_MS = 180;
 
   function metrics(){
     var dr = dock.getBoundingClientRect();
@@ -1146,8 +1148,25 @@ function initDock(){
   function clearLongPress(){
     if(longPressTimer){ clearTimeout(longPressTimer); longPressTimer = 0; }
   }
+  function lockScroll(){
+    if(scrollLocked) return;
+    scrollLocked = true;
+    scrollLockY = window.scrollY;
+    document.documentElement.classList.add('dock-dragging');
+    document.body.classList.add('dock-dragging');
+  }
+  function unlockScroll(){
+    if(!scrollLocked) return;
+    scrollLocked = false;
+    document.documentElement.classList.remove('dock-dragging');
+    document.body.classList.remove('dock-dragging');
+    if(Math.abs(window.scrollY - scrollLockY) > 1){
+      window.scrollTo({top:scrollLockY, left:0, behavior:'instant'});
+    }
+  }
   function beginDrag(clientY){
     lensDragging = true;
+    lockScroll();
     dock.classList.add('is-drag','is-armed');
     dock.style.setProperty('--dock-s','1.045');
     try{ dock.setPointerCapture(activePointerId); }catch(err){}
@@ -1161,6 +1180,7 @@ function initDock(){
     dock.style.removeProperty('--dock-s');
     if(lensDragging){
       lensDragging = false;
+      unlockScroll();
       dragSuppress = true;
       if(!cancelled && e && typeof e.clientY === 'number'){
         var it = nearestItem(clientToTrackY(e.clientY));
@@ -1181,6 +1201,11 @@ function initDock(){
   }
 
   // 长按后透镜才可拖动；短按/点击仍直接跳转
+  function blockPageScroll(e){
+    if(lensDragging && e.cancelable) e.preventDefault();
+  }
+  window.addEventListener('touchmove', blockPageScroll, {passive:false});
+  window.addEventListener('wheel', blockPageScroll, {passive:false});
   dock.addEventListener('dragstart', function(e){ e.preventDefault(); });
   dock.addEventListener('contextmenu', function(e){ e.preventDefault(); });
   dock.addEventListener('pointermove', function(e){
@@ -1196,7 +1221,7 @@ function initDock(){
     var v = Math.abs(e.clientY - lastMoveY)/dt;
     lastMoveY = e.clientY; lastMoveT = now;
     if(e.pointerType !== 'touch') kick(v);
-  });
+  }, {passive:false});
   dock.addEventListener('pointerleave', function(){
     if(pressed || lensDragging) return;
     releaseShape();
