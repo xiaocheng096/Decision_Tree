@@ -51,15 +51,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* ===== 左侧液态玻璃 Dock（竖排） ===== */
 :root{--dock-w:186px}
 body{padding-left:var(--dock-w)}
-.dock{position:fixed;left:18px;top:76px;bottom:24px;z-index:70;
-  --dock-px:10px;--dock-gap:12px;--dock-item-h:52px;--dock-radius:16px;
+.dock{position:fixed;left:18px;top:50%;z-index:70;
+  --dock-px:10px;--dock-gap:12px;--dock-item-h:52px;--dock-radius:18px;
   --lens-y:0px;--lens-sx:1;--lens-sy:1;--dock-s:1;
-  padding:var(--dock-px);border-radius:26px;overflow:hidden;
+  height:clamp(268px,34vh,340px);
+  padding:var(--dock-px);border-radius:30px;overflow:hidden;touch-action:none;
   background:linear-gradient(155deg,rgba(28,50,78,.66),rgba(11,23,41,.62));
   border:1px solid rgba(120,170,225,.24);
   -webkit-backdrop-filter:blur(20px) saturate(185%);backdrop-filter:blur(20px) saturate(185%);
   box-shadow:0 30px 70px -30px rgba(0,0,0,.62),0 12px 30px -16px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.13);
-  transform:scale(var(--dock-s));transform-origin:50% 50%;
+  transform:translateY(-50%) scale(var(--dock-s));transform-origin:50% 50%;
   transition:transform .2s cubic-bezier(.22,1,.36,1)}
 .dock-track{position:relative;height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:var(--dock-gap);z-index:2}
 .dock-item{position:relative;display:flex;align-items:center;gap:11px;height:var(--dock-item-h);
@@ -87,7 +88,7 @@ body{padding-left:var(--dock-w)}
 .dock.is-releasing .dock-glow{transition:clip-path 400ms cubic-bezier(.34,1.56,.64,1)}
 @media(max-width:1080px){
   :root{--dock-w:70px}
-  .dock{left:12px;top:68px;bottom:16px;--dock-px:8px}
+  .dock{left:12px;top:50%;height:clamp(252px,34vh,300px);--dock-px:8px;border-radius:26px}
   .dock-item{justify-content:center;padding:0}
   .dock-item .txt{display:none}
 }
@@ -1069,7 +1070,9 @@ function initDock(){
 
   var stretch = 0, stretchRAF = 0, lastMoveY = 0, lastMoveT = 0;
   var edgeBase = 1;
-  var pressed = false, dragSuppress = false;
+  var pressed = false, dragSuppress = false, lensDragging = false;
+  var longPressTimer = 0, activePointerId = null, startY = 0;
+  var LONG_PRESS_MS = 320;
 
   function metrics(){
     var dr = dock.getBoundingClientRect();
@@ -1081,6 +1084,10 @@ function initDock(){
     var lastCenter = last.offsetTop + last.offsetHeight/2;
     return {rect:dr, scale:scale, h:h, top:pad, firstCenter:firstCenter, lastCenter:lastCenter};
   }
+  function clientToTrackY(clientY){
+    var m = metrics();
+    return (clientY - m.rect.top)/m.scale - m.top;
+  }
   function setLensY(v){ dock.style.setProperty('--lens-y', v.toFixed(1)+'px'); }
   function placeLens(targetY){
     var m = metrics();
@@ -1088,10 +1095,19 @@ function initDock(){
     edgeBase = (y <= m.firstCenter + 1 || y >= m.lastCenter - 1) ? 0.955 : 1;
     setLensY(y);
   }
-  function placeOnItem(it){
-    var m = metrics();
-    var center = it.offsetTop + it.offsetHeight/2;
-    placeLens(center);
+  function itemCenter(it){ return it.offsetTop + it.offsetHeight/2; }
+  function placeOnItem(it){ placeLens(itemCenter(it)); }
+  function nearestItem(y){
+    var best = items[0], bestD = Infinity;
+    items.forEach(function(it){
+      var d = Math.abs(itemCenter(it) - y);
+      if(d < bestD){ bestD = d; best = it; }
+    });
+    return best;
+  }
+  function goTo(it){
+    var sec = document.getElementById(it.getAttribute('href').slice(1));
+    if(sec) sec.scrollIntoView({behavior:'smooth', block:'start'});
   }
   function applyLensShape(){
     dock.style.setProperty('--lens-sx', (edgeBase*(1-0.10*stretch)).toFixed(4));
@@ -1123,11 +1139,51 @@ function initDock(){
     var cur = items.filter(function(x){ return x.getAttribute('aria-selected')==='true'; });
     return cur[0] || items[0];
   }
+  function clearLongPress(){
+    if(longPressTimer){ clearTimeout(longPressTimer); longPressTimer = 0; }
+  }
+  function beginDrag(clientY){
+    lensDragging = true;
+    dock.classList.add('is-drag');
+    dock.style.setProperty('--dock-s','1.045');
+    try{ dock.setPointerCapture(activePointerId); }catch(err){}
+    lastMoveY = clientY; lastMoveT = performance.now();
+    placeLens(clientToTrackY(clientY));
+  }
+  function endPointer(e, cancelled){
+    clearLongPress();
+    if(!pressed) return;
+    pressed = false;
+    dock.style.removeProperty('--dock-s');
+    if(lensDragging){
+      lensDragging = false;
+      dragSuppress = true;
+      if(!cancelled && e && typeof e.clientY === 'number'){
+        var it = nearestItem(clientToTrackY(e.clientY));
+        select(it);
+        goTo(it);
+      }else{
+        select(activeItem());
+      }
+      releaseShape();
+      setTimeout(function(){ dragSuppress = false; }, 0);
+    }
+    try{
+      if(activePointerId !== null && dock.hasPointerCapture(activePointerId)){
+        dock.releasePointerCapture(activePointerId);
+      }
+    }catch(err){}
+    activePointerId = null;
+  }
 
-  // 指针跟随（竖向 y 轴）+ 速度驱动液态拉伸
+  // 长按后透镜才可拖动；短按/点击仍直接跳转
   dock.addEventListener('pointermove', function(e){
-    var m = metrics();
-    var y = (e.clientY - m.rect.top)/m.scale - m.top;
+    if(!lensDragging){
+      if(pressed && Math.abs(e.clientY - startY) > 8) clearLongPress();
+      return;
+    }
+    if(e.cancelable) e.preventDefault();
+    var y = clientToTrackY(e.clientY);
     placeLens(y);
     var now = performance.now();
     var dt = Math.max(8, now - lastMoveT);
@@ -1136,21 +1192,23 @@ function initDock(){
     if(e.pointerType !== 'touch') kick(v);
   });
   dock.addEventListener('pointerleave', function(){
-    if(pressed) return;
+    if(pressed || lensDragging) return;
     releaseShape();
     select(activeItem());
   });
   dock.addEventListener('pointerdown', function(e){
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
     pressed = true;
-    dock.style.setProperty('--dock-s','1.045');
+    activePointerId = e.pointerId;
+    startY = e.clientY;
     lastMoveY = e.clientY; lastMoveT = performance.now();
+    clearLongPress();
+    longPressTimer = setTimeout(function(){
+      if(pressed && activePointerId === e.pointerId) beginDrag(startY);
+    }, LONG_PRESS_MS);
   });
-  window.addEventListener('pointerup', function(){
-    if(!pressed) return;
-    pressed = false;
-    dock.style.removeProperty('--dock-s');
-    setTimeout(function(){ dragSuppress = false; }, 0);
-  });
+  window.addEventListener('pointerup', function(e){ endPointer(e, false); });
+  window.addEventListener('pointercancel', function(e){ endPointer(e, true); });
 
   // 点击：锚点跳转 + 选中态
   items.forEach(function(it, idx){
@@ -1158,8 +1216,7 @@ function initDock(){
       if(dragSuppress) return;
       e.preventDefault();
       select(it);
-      var sec = document.getElementById(it.getAttribute('href').slice(1));
-      if(sec) sec.scrollIntoView({behavior:'smooth', block:'start'});
+      goTo(it);
     });
     it.addEventListener('keydown', function(e){
       var keys = ['ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Home','End'];
@@ -1172,8 +1229,7 @@ function initDock(){
       else if(e.key==='End') n = items.length-1;
       items[n].focus();
       select(items[n]);
-      var sec = document.getElementById(items[n].getAttribute('href').slice(1));
-      if(sec) sec.scrollIntoView({behavior:'smooth', block:'start'});
+      goTo(items[n]);
     });
   });
 
