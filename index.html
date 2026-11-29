@@ -51,17 +51,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* ===== 左侧液态玻璃 Dock（竖排） ===== */
 :root{--dock-w:186px}
 body{padding-left:var(--dock-w)}
-.dock{position:fixed;left:18px;top:50%;z-index:70;
-  --dock-px:10px;--dock-gap:6px;--dock-item-h:50px;--dock-radius:16px;
+.dock{position:fixed;left:18px;top:76px;bottom:24px;z-index:70;
+  --dock-px:10px;--dock-gap:12px;--dock-item-h:52px;--dock-radius:16px;
   --lens-y:0px;--lens-sx:1;--lens-sy:1;--dock-s:1;
-  padding:var(--dock-px);border-radius:24px;overflow:hidden;
+  padding:var(--dock-px);border-radius:26px;overflow:hidden;
   background:linear-gradient(155deg,rgba(28,50,78,.66),rgba(11,23,41,.62));
   border:1px solid rgba(120,170,225,.24);
   -webkit-backdrop-filter:blur(20px) saturate(185%);backdrop-filter:blur(20px) saturate(185%);
   box-shadow:0 30px 70px -30px rgba(0,0,0,.62),0 12px 30px -16px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.13);
-  transform:translateY(-50%) scale(var(--dock-s));transform-origin:50% 50%;
+  transform:scale(var(--dock-s));transform-origin:50% 50%;
   transition:transform .2s cubic-bezier(.22,1,.36,1)}
-.dock-track{position:relative;display:flex;flex-direction:column;gap:var(--dock-gap);z-index:2}
+.dock-track{position:relative;height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:var(--dock-gap);z-index:2}
 .dock-item{position:relative;display:flex;align-items:center;gap:11px;height:var(--dock-item-h);
   padding:0 14px;border-radius:var(--dock-radius);color:var(--muted);font-size:12.5px;
   white-space:nowrap;transition:color .2s;outline:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -77,7 +77,7 @@ body{padding-left:var(--dock-w)}
   transform:translate3d(0,calc(var(--lens-y) - var(--dock-item-h)/2),0) scaleX(var(--lens-sx)) scaleY(var(--lens-sy));
   transform-origin:50% 50%;transition:transform 320ms cubic-bezier(.22,1,.36,1)}
 .dock-glow{position:absolute;inset:0;z-index:3;pointer-events:none;color:var(--blue);
-  padding:var(--dock-px);display:flex;flex-direction:column;gap:var(--dock-gap);
+  padding:var(--dock-px);display:flex;flex-direction:column;justify-content:space-between;gap:var(--dock-gap);
   -webkit-clip-path:inset(calc(var(--dock-px) + var(--lens-y) - var(--dock-item-h)*var(--lens-sy)/2) 0 calc(100% - var(--dock-px) - var(--lens-y) - var(--dock-item-h)*var(--lens-sy)/2) 0 round var(--dock-radius));
   clip-path:inset(calc(var(--dock-px) + var(--lens-y) - var(--dock-item-h)*var(--lens-sy)/2) 0 calc(100% - var(--dock-px) - var(--lens-y) - var(--dock-item-h)*var(--lens-sy)/2) 0 round var(--dock-radius));
   transition:clip-path 320ms cubic-bezier(.22,1,.36,1)}
@@ -87,7 +87,7 @@ body{padding-left:var(--dock-w)}
 .dock.is-releasing .dock-glow{transition:clip-path 400ms cubic-bezier(.34,1.56,.64,1)}
 @media(max-width:1080px){
   :root{--dock-w:70px}
-  .dock{left:12px;--dock-px:8px}
+  .dock{left:12px;top:68px;bottom:16px;--dock-px:8px}
   .dock-item{justify-content:center;padding:0}
   .dock-item .txt{display:none}
 }
@@ -235,6 +235,7 @@ tr:hover td{background:rgba(39,77,120,.16)}
 .dict b{display:block;font-size:11.5px;margin-bottom:5px;color:#cfe3f8}
 .dict span{display:block;font-size:9.7px;color:var(--dim);line-height:1.55}
 .dict .yes{color:#63d9b1}.dict .no{color:#e8909f}
+section[id]{scroll-margin-top:96px}
 .method{margin:54px auto 20px;border:1px solid var(--line);border-radius:24px;padding:30px 34px;background:linear-gradient(120deg,rgba(16,34,58,.75),rgba(8,16,29,.82));display:grid;grid-template-columns:1.1fr .9fr;gap:38px;position:relative;overflow:hidden}
 .method::after{content:"";position:absolute;width:320px;height:320px;border-radius:50%;right:-100px;bottom:-170px;background:rgba(109,182,255,.08);filter:blur(30px)}
 .method h2{font-size:24px;margin:6px 0 10px}
@@ -1073,16 +1074,18 @@ function initDock(){
   function metrics(){
     var dr = dock.getBoundingClientRect();
     var scale = (new DOMMatrixReadOnly(getComputedStyle(dock).transform)).a || 1;
-    var h = items[0].getBoundingClientRect().height || 50;
+    var h = items[0].offsetHeight || 52;
     var pad = parseFloat(getComputedStyle(dock).paddingTop) || 10;
-    var gap = parseFloat(getComputedStyle(track).rowGap) || 6;
-    return {rect:dr, scale:scale, h:h, top:pad, gap:gap, span:items.length*h + (items.length-1)*gap};
+    var last = items[items.length-1];
+    var firstCenter = items[0].offsetTop + h/2;
+    var lastCenter = last.offsetTop + last.offsetHeight/2;
+    return {rect:dr, scale:scale, h:h, top:pad, firstCenter:firstCenter, lastCenter:lastCenter};
   }
   function setLensY(v){ dock.style.setProperty('--lens-y', v.toFixed(1)+'px'); }
   function placeLens(targetY){
     var m = metrics();
-    var y = Math.max(m.h/2, Math.min(m.span - m.h/2, targetY));
-    edgeBase = (y < m.h || y > m.span - m.h) ? 0.955 : 1;
+    var y = Math.max(m.firstCenter, Math.min(m.lastCenter, targetY));
+    edgeBase = (y <= m.firstCenter + 1 || y >= m.lastCenter - 1) ? 0.955 : 1;
     setLensY(y);
   }
   function placeOnItem(it){
@@ -1177,7 +1180,16 @@ function initDock(){
   // 滚动时同步高亮当前区块
   var scrollRAF = 0;
   function syncScroll(){
-    var line = 150, best = items[0], bestD = Infinity;
+    var doc = document.documentElement;
+    var atBottom = window.scrollY + window.innerHeight >= doc.scrollHeight - 6;
+    if(atBottom){
+      var last = items[items.length-1];
+      if(last.getAttribute('aria-selected')!=='true') select(last);
+      return;
+    }
+    var bar = document.querySelector('.topbar');
+    var line = (bar ? bar.getBoundingClientRect().bottom : 0) + 28;
+    var best = items[0], bestD = Infinity;
     items.forEach(function(it){
       var sec = document.getElementById(it.getAttribute('href').slice(1));
       if(!sec) return;
