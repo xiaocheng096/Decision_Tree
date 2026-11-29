@@ -41,16 +41,56 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;opa
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;cursor:pointer}
 .wrap{max-width:1240px;margin:0 auto;padding:0 26px}
-.topbar{position:sticky;top:0;z-index:50;background:rgba(6,12,22,.72);backdrop-filter:blur(18px);border-bottom:1px solid rgba(38,69,107,.42)}
+.topbar{position:sticky;top:0;z-index:50;margin-left:calc(-1 * var(--dock-w));padding-left:var(--dock-w);background:rgba(6,12,22,.72);backdrop-filter:blur(18px);border-bottom:1px solid rgba(38,69,107,.42)}
 .topbar .wrap{height:74px;display:flex;align-items:center;gap:34px}
 .brand{display:flex;align-items:center;gap:12px;min-width:238px}
 .logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#15345c,#0d1d34);border:1px solid #2c5382;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 8px 22px rgba(0,0,0,.25)}
 .logo svg{width:23px;height:23px}
 .brand b{display:block;font-size:15px;letter-spacing:.6px;line-height:1.3}
 .brand small{display:block;font-size:9.5px;letter-spacing:2.4px;color:var(--dim);line-height:1.4}
-.nav{display:flex;gap:6px;margin-left:12px}
-.nav a{font-size:13px;color:var(--muted);padding:8px 14px;border-radius:999px;transition:.2s}
-.nav a:hover,.nav a.active{color:var(--text);background:rgba(59,108,170,.16)}
+/* ===== 左侧液态玻璃 Dock（竖排） ===== */
+:root{--dock-w:186px}
+body{padding-left:var(--dock-w)}
+.dock{position:fixed;left:18px;top:50%;z-index:70;
+  --dock-px:10px;--dock-gap:6px;--dock-item-h:50px;--dock-radius:16px;
+  --lens-y:0px;--lens-sx:1;--lens-sy:1;--dock-s:1;
+  padding:var(--dock-px);border-radius:24px;overflow:hidden;
+  background:linear-gradient(155deg,rgba(28,50,78,.66),rgba(11,23,41,.62));
+  border:1px solid rgba(120,170,225,.24);
+  -webkit-backdrop-filter:blur(20px) saturate(185%);backdrop-filter:blur(20px) saturate(185%);
+  box-shadow:0 30px 70px -30px rgba(0,0,0,.62),0 12px 30px -16px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.13);
+  transform:translateY(-50%) scale(var(--dock-s));transform-origin:50% 50%;
+  transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.dock-track{position:relative;display:flex;flex-direction:column;gap:var(--dock-gap);z-index:2}
+.dock-item{position:relative;display:flex;align-items:center;gap:11px;height:var(--dock-item-h);
+  padding:0 14px;border-radius:var(--dock-radius);color:var(--muted);font-size:12.5px;
+  white-space:nowrap;transition:color .2s;outline:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dock-item .ico{width:22px;height:22px;flex:none;display:grid;place-items:center}
+.dock-item .ico svg{width:20px;height:20px;display:block}
+.dock-item .txt{transition:opacity .2s}
+.dock-item[aria-selected="true"],.dock-item:hover{color:var(--text)}
+.dock-item:focus-visible{box-shadow:0 0 0 2px var(--blue)}
+.dock-lens{position:absolute;left:var(--dock-px);right:var(--dock-px);top:var(--dock-px);z-index:1;
+  height:var(--dock-item-h);border-radius:var(--dock-radius);pointer-events:none;
+  background:linear-gradient(145deg,rgba(122,182,242,.32),rgba(92,152,222,.16));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 8px 22px -10px rgba(60,140,230,.5);
+  transform:translate3d(0,calc(var(--lens-y) - var(--dock-item-h)/2),0) scaleX(var(--lens-sx)) scaleY(var(--lens-sy));
+  transform-origin:50% 50%;transition:transform 320ms cubic-bezier(.22,1,.36,1)}
+.dock-glow{position:absolute;inset:0;z-index:3;pointer-events:none;color:var(--blue);
+  padding:var(--dock-px);display:flex;flex-direction:column;gap:var(--dock-gap);
+  -webkit-clip-path:inset(calc(var(--dock-px) + var(--lens-y) - var(--dock-item-h)*var(--lens-sy)/2) 0 calc(100% - var(--dock-px) - var(--lens-y) - var(--dock-item-h)*var(--lens-sy)/2) 0 round var(--dock-radius));
+  clip-path:inset(calc(var(--dock-px) + var(--lens-y) - var(--dock-item-h)*var(--lens-sy)/2) 0 calc(100% - var(--dock-px) - var(--lens-y) - var(--dock-item-h)*var(--lens-sy)/2) 0 round var(--dock-radius));
+  transition:clip-path 320ms cubic-bezier(.22,1,.36,1)}
+.dock-glow .dock-item{color:var(--blue)}
+.dock.is-drag .dock-lens,.dock.is-drag .dock-glow{transition:none}
+.dock.is-releasing .dock-lens{transition:transform 400ms cubic-bezier(.34,1.56,.64,1)}
+.dock.is-releasing .dock-glow{transition:clip-path 400ms cubic-bezier(.34,1.56,.64,1)}
+@media(max-width:1080px){
+  :root{--dock-w:70px}
+  .dock{left:12px;--dock-px:8px}
+  .dock-item{justify-content:center;padding:0}
+  .dock-item .txt{display:none}
+}
 .engine{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:10.5px;letter-spacing:1.6px;color:#9fc4e8;border:1px solid #23456b;background:rgba(17,40,68,.45);border-radius:999px;padding:7px 13px;white-space:nowrap}
 .engine i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green);animation:pulse 2.2s infinite}
 @keyframes pulse{50%{opacity:.45;box-shadow:0 0 3px var(--green)}}
@@ -210,7 +250,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:1000px){
  .hero-grid{grid-template-columns:1fr;gap:30px}.hero-side{max-width:560px}
- .lab-grid,.data-grid,.method{grid-template-columns:1fr}.nav{display:none}.dict-grid{grid-template-columns:repeat(2,1fr)}
+ .lab-grid,.data-grid,.method{grid-template-columns:1fr}.dict-grid{grid-template-columns:repeat(2,1fr)}
  .result-panel{min-height:520px}
 }
 @media(max-width:620px){
@@ -265,7 +305,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 :root[data-theme="light"] .topbar{background:rgba(255,255,255,.78);border-bottom-color:rgba(120,150,185,.35)}
 :root[data-theme="light"] .logo{background:linear-gradient(145deg,#dce9fb,#bfd4ee);border-color:#9dbde0;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 22px rgba(31,41,55,.12)}
 :root[data-theme="light"] .logo svg path{stroke:#2f74c9}
-:root[data-theme="light"] .nav a:hover,:root[data-theme="light"] .nav a.active{background:rgba(47,116,201,.12)}
+:root[data-theme="light"] .dock{background:linear-gradient(155deg,rgba(255,255,255,.86),rgba(234,243,253,.82));border-color:rgba(120,150,185,.42);box-shadow:0 26px 60px -28px rgba(31,41,55,.28),0 10px 26px -16px rgba(31,41,55,.16),inset 0 1px 0 rgba(255,255,255,.9)}
+:root[data-theme="light"] .dock-lens{background:linear-gradient(145deg,rgba(47,116,201,.22),rgba(47,116,201,.10));box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 20px -10px rgba(47,116,201,.4)}
 :root[data-theme="light"] .engine{color:#3f6288;border-color:#b6cbe2;background:rgba(255,255,255,.6)}
 :root[data-theme="light"] h1 span{background:linear-gradient(100deg,#2f74c9 0%,#6aa7e8 42%,#c08a12 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 :root[data-theme="light"] .dataset-card{background:linear-gradient(150deg,rgba(255,255,255,.9),rgba(240,246,253,.85))}
@@ -335,18 +376,23 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <body>
 <div class="ambient a"></div><div class="ambient b"></div>
 
+<nav class="dock" id="dock" aria-label="页面导航">
+  <div class="dock-track" role="tablist" aria-orientation="vertical">
+    <a class="dock-item" href="#lab" role="tab" aria-selected="true" data-tab="lab" title="推演实验室"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5.2 9a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7 15h10"/></svg></span><span class="txt">推演实验室</span></a>
+    <a class="dock-item" href="#tree" role="tab" aria-selected="false" data-tab="tree" title="决策树全景"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><circle cx="5" cy="20" r="2"/><circle cx="12" cy="20" r="2"/><circle cx="19" cy="20" r="2"/><path d="M12 6v6M5 18v-4h14v4M12 12v6"/></svg></span><span class="txt">决策树全景</span></a>
+    <a class="dock-item" href="#data" role="tab" aria-selected="false" data-tab="data" title="数据图谱"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v14c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></span><span class="txt">数据图谱</span></a>
+    <a class="dock-item" href="#method" role="tab" aria-selected="false" data-tab="method" title="算法说明"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/><path d="M8 7h8M8 11h6"/></svg></span><span class="txt">算法说明</span></a>
+  </div>
+  <div class="dock-lens" aria-hidden="true"></div>
+  <div class="dock-glow" aria-hidden="true"></div>
+</nav>
+
 <header class="topbar">
   <div class="wrap">
     <a class="brand" href="#top">
       <span class="logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v6M12 9 6 14v7M12 9l6 5v7" stroke="#8dc8ff" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="3" r="2" fill="#ffd166"/><circle cx="6" cy="21" r="2" fill="#3ddc97"/><circle cx="18" cy="21" r="2" fill="#3ddc97"/><circle cx="12" cy="9" r="1.7" fill="#6db6ff"/></svg></span>
       <span><b>决策树分类系统</b><small>DECISION TREE LAB</small></span>
     </a>
-    <nav class="nav">
-      <a href="#lab" class="active">推演实验室</a>
-      <a href="#tree">决策树全景</a>
-      <a href="#data">数据图谱</a>
-      <a href="#method">算法说明</a>
-    </nav>
     <div class="engine"><i></i>SINGLE FILE · OFFLINE</div>
     <div class="theme-seg" id="theme-seg" role="radiogroup" aria-label="主题模式">
       <button type="button" data-mode="light" role="radio" aria-checked="false" tabindex="-1" title="浅色" aria-label="浅色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>浅色</span></button>
@@ -381,7 +427,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     </div>
   </section>
 
-  <section id="lab" class="wrap">
+  <section id="lab" role="tabpanel" class="wrap">
     <div class="section-head">
       <div>
         <span class="eyebrow">STEP 01 / INTERACTIVE INFERENCE</span>
@@ -416,7 +462,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     </div>
   </section>
 
-  <section id="tree" class="wrap section">
+  <section id="tree" role="tabpanel" class="wrap section">
     <div class="section-head">
       <div>
         <span class="eyebrow">STEP 02 / TREE ATLAS</span>
@@ -436,7 +482,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <div class="tree-hint"><i></i><span id="tree-hint-text">推演后，金色路径将在这里高亮显示。</span></div>
   </section>
 
-  <section id="data" class="wrap section">
+  <section id="data" role="tabpanel" class="wrap section">
     <div class="section-head">
       <div>
         <span class="eyebrow">STEP 03 / DATA ATLAS</span>
@@ -460,7 +506,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     </div>
   </section>
 
-  <section id="method" class="wrap method">
+  <section id="method" role="tabpanel" class="wrap method">
     <div>
       <span class="eyebrow">THE METHOD</span>
       <h2>为什么是这棵树？</h2>
@@ -1000,8 +1046,170 @@ function initTheme(){
   }
 }
 
+/* ===== 左侧液态玻璃 Dock ===== */
+function initDock(){
+  var dock = $('#dock'); if(!dock) return;
+  var track = dock.querySelector('.dock-track');
+  var lens = dock.querySelector('.dock-lens');
+  var glow = dock.querySelector('.dock-glow');
+  var items = Array.prototype.slice.call(track.querySelectorAll('.dock-item'));
+  if(!items.length) return;
+
+  // 克隆图标到 glow（去 ARIA / 焦点，避免辅助技术重复读取）
+  items.forEach(function(it){
+    var clone = it.cloneNode(true);
+    clone.removeAttribute('role');
+    clone.removeAttribute('aria-selected');
+    clone.removeAttribute('tabindex');
+    clone.removeAttribute('title');
+    clone.setAttribute('aria-hidden','true');
+    glow.appendChild(clone);
+  });
+
+  var stretch = 0, stretchRAF = 0, lastMoveY = 0, lastMoveT = 0;
+  var edgeBase = 1;
+  var pressed = false, dragSuppress = false;
+
+  function metrics(){
+    var dr = dock.getBoundingClientRect();
+    var scale = (new DOMMatrixReadOnly(getComputedStyle(dock).transform)).a || 1;
+    var h = items[0].getBoundingClientRect().height || 50;
+    var pad = parseFloat(getComputedStyle(dock).paddingTop) || 10;
+    var gap = parseFloat(getComputedStyle(track).rowGap) || 6;
+    return {rect:dr, scale:scale, h:h, top:pad, gap:gap, span:items.length*h + (items.length-1)*gap};
+  }
+  function setLensY(v){ dock.style.setProperty('--lens-y', v.toFixed(1)+'px'); }
+  function placeLens(targetY){
+    var m = metrics();
+    var y = Math.max(m.h/2, Math.min(m.span - m.h/2, targetY));
+    edgeBase = (y < m.h || y > m.span - m.h) ? 0.955 : 1;
+    setLensY(y);
+  }
+  function placeOnItem(it){
+    var m = metrics();
+    var center = it.offsetTop + it.offsetHeight/2;
+    placeLens(center);
+  }
+  function applyLensShape(){
+    dock.style.setProperty('--lens-sx', (edgeBase*(1-0.10*stretch)).toFixed(4));
+    dock.style.setProperty('--lens-sy', (1-0.11*stretch).toFixed(4));
+  }
+  function stretchTick(){
+    stretch *= 0.87;
+    if(stretch < 0.004){ stretch = 0; applyLensShape(); stretchRAF = 0; return; }
+    applyLensShape();
+    stretchRAF = requestAnimationFrame(stretchTick);
+  }
+  function kick(v){
+    stretch = Math.max(stretch, Math.min(1, v/2.0));
+    applyLensShape();
+    if(!stretchRAF) stretchRAF = requestAnimationFrame(stretchTick);
+  }
+  function releaseShape(){
+    dock.classList.remove('is-drag');
+    dock.classList.add('is-releasing');
+    setTimeout(function(){ dock.classList.remove('is-releasing'); }, 430);
+  }
+
+  // 选中态：ARIA + 透镜归位
+  function select(it){
+    items.forEach(function(x){ x.setAttribute('aria-selected', x===it?'true':'false'); });
+    placeOnItem(it);
+  }
+  function activeItem(){
+    var cur = items.filter(function(x){ return x.getAttribute('aria-selected')==='true'; });
+    return cur[0] || items[0];
+  }
+
+  // 指针跟随（竖向 y 轴）+ 速度驱动液态拉伸
+  dock.addEventListener('pointermove', function(e){
+    var m = metrics();
+    var y = (e.clientY - m.rect.top)/m.scale - m.top;
+    placeLens(y);
+    var now = performance.now();
+    var dt = Math.max(8, now - lastMoveT);
+    var v = Math.abs(e.clientY - lastMoveY)/dt;
+    lastMoveY = e.clientY; lastMoveT = now;
+    if(e.pointerType !== 'touch') kick(v);
+  });
+  dock.addEventListener('pointerleave', function(){
+    if(pressed) return;
+    releaseShape();
+    select(activeItem());
+  });
+  dock.addEventListener('pointerdown', function(e){
+    pressed = true;
+    dock.style.setProperty('--dock-s','1.045');
+    lastMoveY = e.clientY; lastMoveT = performance.now();
+  });
+  window.addEventListener('pointerup', function(){
+    if(!pressed) return;
+    pressed = false;
+    dock.style.removeProperty('--dock-s');
+    setTimeout(function(){ dragSuppress = false; }, 0);
+  });
+
+  // 点击：锚点跳转 + 选中态
+  items.forEach(function(it, idx){
+    it.addEventListener('click', function(e){
+      if(dragSuppress) return;
+      e.preventDefault();
+      select(it);
+      var sec = document.getElementById(it.getAttribute('href').slice(1));
+      if(sec) sec.scrollIntoView({behavior:'smooth', block:'start'});
+    });
+    it.addEventListener('keydown', function(e){
+      var keys = ['ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Home','End'];
+      if(keys.indexOf(e.key) < 0) return;
+      e.preventDefault();
+      var n = idx;
+      if(e.key==='ArrowDown' || e.key==='ArrowRight') n = (idx+1)%items.length;
+      else if(e.key==='ArrowUp' || e.key==='ArrowLeft') n = (idx-1+items.length)%items.length;
+      else if(e.key==='Home') n = 0;
+      else if(e.key==='End') n = items.length-1;
+      items[n].focus();
+      select(items[n]);
+      var sec = document.getElementById(items[n].getAttribute('href').slice(1));
+      if(sec) sec.scrollIntoView({behavior:'smooth', block:'start'});
+    });
+  });
+
+  // 滚动时同步高亮当前区块
+  var scrollRAF = 0;
+  function syncScroll(){
+    var line = 150, best = items[0], bestD = Infinity;
+    items.forEach(function(it){
+      var sec = document.getElementById(it.getAttribute('href').slice(1));
+      if(!sec) return;
+      var r = sec.getBoundingClientRect();
+      var d = Math.abs(r.top - line);
+      if(r.top <= line && r.bottom > line){ d = -1; }
+      if(d < bestD){ bestD = d; best = it; }
+    });
+    if(best.getAttribute('aria-selected')!=='true') select(best);
+  }
+  window.addEventListener('scroll', function(){
+    if(scrollRAF) return;
+    scrollRAF = requestAnimationFrame(function(){ scrollRAF = 0; syncScroll(); });
+  }, {passive:true});
+  window.addEventListener('resize', function(){
+    dock.classList.add('is-drag');
+    select(activeItem());
+    requestAnimationFrame(function(){ dock.classList.remove('is-drag'); });
+  });
+
+  // 初始：按 hash 定位
+  var init = items[0];
+  var hash = location.hash.replace('#','');
+  items.forEach(function(it){ if(it.getAttribute('href')==='#'+hash) init = it; });
+  dock.classList.add('is-drag');
+  select(init);
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ dock.classList.remove('is-drag'); }); });
+}
+
 document.addEventListener('DOMContentLoaded', function(){
   initTheme();
+  initDock();
   switchDataset('animals');
   $('#predict-btn').addEventListener('click', predict);
   $('#reset-btn').addEventListener('click', reset);
@@ -1014,12 +1222,6 @@ document.addEventListener('DOMContentLoaded', function(){
   });
   $('#tree-image').addEventListener('error', hideTreeSkeleton);
   initTreeGestures();
-  Array.prototype.forEach.call(document.querySelectorAll('.nav a'), function(a){
-    a.addEventListener('click', function(){
-      Array.prototype.forEach.call(document.querySelectorAll('.nav a'), function(x){ x.classList.remove('active'); });
-      a.classList.add('active');
-    });
-  });
 });
 
 </script>
